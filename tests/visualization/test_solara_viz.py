@@ -2,6 +2,7 @@
 
 import random
 import re
+import threading
 import time
 import unittest
 from unittest.mock import Mock
@@ -844,6 +845,52 @@ def _render_controller(model, **kwargs):
 
 def _button(rc, label):
     return rc.find(vw.Btn, children=[label]).widget
+
+
+def _wait_until(condition):
+    deadline = time.monotonic() + 10
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return condition()
+
+
+def test_model_controller_restart_stops_the_previous_step_loop():
+    """Pausing and playing again within one play interval leaves a single step loop."""
+
+    class ThreadRecordingModel(mesa.Model):
+        def __init__(self):
+            super().__init__(rng=42)
+            self.step_calls = 0
+            self.step_threads = []
+
+        def step(self):
+            self.step_calls += 1
+            self.step_threads.append(threading.get_ident())
+
+    model = ThreadRecordingModel()
+
+    @solara.component
+    def Page():
+        ModelController(
+            solara.reactive(model),
+            play_interval=solara.reactive(300),
+            render_interval=solara.reactive(1),
+            use_threads=solara.reactive(False),
+        )
+
+    _, rc = solara.render(Page(), handle_error=False)
+    try:
+        _button(rc, "▶").click()
+        assert _wait_until(lambda: model.step_calls >= 1)
+        before_restart = model.step_calls
+        # the first loop is asleep between steps when play is toggled twice
+        _button(rc, "❚❚").click()
+        _button(rc, "▶").click()
+        assert _wait_until(lambda: model.step_calls >= before_restart + 2)
+        _button(rc, "❚❚").click()
+        assert len(set(model.step_threads[before_restart:])) == 1
+    finally:
+        rc.close()
 
 
 def test_model_controller_shows_error_from_step_button():

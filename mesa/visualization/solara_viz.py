@@ -668,9 +668,9 @@ def ModelController(
 
     def step():
         try:
-            while running.value and playing.value:
+            while step_task.is_current() and running.value and playing.value:
                 time.sleep(play_interval.value / 1000)
-                if not running.value or not playing.value:
+                if not step_task.is_current() or not running.value or not playing.value:
                     break
                 do_step()
                 if use_threads.value:
@@ -690,7 +690,7 @@ def ModelController(
                 error_message.value = f"error in visualization: {e}"
                 traceback.print_exc()
 
-    solara.lab.use_task(
+    step_task = solara.lab.use_task(
         step, dependencies=[playing.value, running.value], prefer_threaded=True
     )
 
