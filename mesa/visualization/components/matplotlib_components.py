@@ -109,8 +109,8 @@ def PlotMatplotlib(
         ax.legend(loc="best")
 
     ax.set_xlabel("Step")
-    # Set integer x axis
-    ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    # Set integer x axis, also when only step 0 is collected
+    ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True, min_n_ticks=1))
     ax.grid(grid)
 
     if post_process is not None:

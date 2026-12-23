@@ -40,3 +40,20 @@ def test_plot_matplotlib_post_process_can_change_x_axis():
     # x axis changes made in post_process are kept
     assert changed_ax.get_xlabel() == "Time Step"
     assert changed_ax.xaxis.get_major_locator() is every_five_steps
+
+
+def test_plot_matplotlib_labels_step_zero_as_a_whole_number():
+    """Before the first step the Step axis shows 0, not fractions around it."""
+    model = Model(rng=42)
+    model.datacollector = DataCollector(model_reporters={"value": lambda m: 1})
+    model.datacollector.collect(model)
+
+    axes = []
+    solara.render(
+        PlotMatplotlib(model, "value", post_process=axes.append),
+        handle_error=False,
+    )
+
+    ax = axes[0]
+    low, high = ax.get_xlim()
+    assert [tick for tick in ax.get_xticks() if low <= tick <= high] == [0]
